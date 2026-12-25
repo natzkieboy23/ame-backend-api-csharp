@@ -6,6 +6,7 @@ using InventoryApi.DTOs.Common;
 using InventoryApi.DTOs.TxnItemLine;
 using InventoryApi.Helpers;
 using InventoryApi.Models;
+using MySqlConnector;
 
 namespace InventoryApi.Controllers;
 
@@ -70,13 +71,32 @@ public class BillController : ControllerBase
     /// <summary>
     /// POST /api/bill
     /// Creates a bill header. Optionally accepts LineItems to create in the same request.
+    /// An optional client-generated TxnID (GUID) makes the request safe to retry:
+    /// 201 when created, 200 with the existing bill when the same content was already
+    /// saved, 409 when that TxnID belongs to a different or deleted bill.
     /// </summary>
     [HttpPost]
     public async Task<ActionResult<ApiResponse<BillResponseDto>>> Create(
         [FromBody] BillCreateDto dto)
     {
+        string txnId;
+        if (string.IsNullOrWhiteSpace(dto.TxnID))
+        {
+            txnId = Guid.NewGuid().ToString();
+        }
+        else
+        {
+            if (!Guid.TryParse(dto.TxnID, out var clientId))
+                return BadRequest(ApiResponse<BillResponseDto>.Fail("TxnID must be a valid GUID."));
+
+            txnId = clientId.ToString("D");
+
+            var existing = await FindBillAsync(txnId);
+            if (existing is not null)
+                return ExistingBillResult(existing, dto);
+        }
+
         var now = DateTime.UtcNow;
-        var txnId = Guid.NewGuid().ToString();
 
         var entity = new Bill
         {
@@ -143,7 +163,19 @@ public class BillController : ControllerBase
         }
 
         _db.Bills.Add(entity);
-        await _db.SaveChangesAsync();
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is MySqlException { ErrorCode: MySqlErrorCode.DuplicateKeyEntry })
+        {
+            // A simultaneous request with the same TxnID was saved first.
+            _db.ChangeTracker.Clear();
+            var existing = await FindBillAsync(txnId);
+            if (existing is null) throw;
+            return ExistingBillResult(existing, dto);
+        }
 
         return CreatedAtAction(nameof(GetById), new { id = entity.TxnID },
             ApiResponse<BillResponseDto>.Ok(MapToResponse(entity), "Created successfully."));
@@ -359,6 +391,53 @@ public class BillController : ControllerBase
         await _db.SaveChangesAsync();
 
         return Ok(ApiResponse<object>.Ok(null, "Line item deleted."));
+    }
+
+    // ─── Idempotent create helpers ────────────────────────────────────────────
+
+    private Task<Bill?> FindBillAsync(string txnId) =>
+        _db.Bills
+            .AsNoTracking()
+            .Include(b => b.LineItems)
+            .FirstOrDefaultAsync(b => b.TxnID == txnId);
+
+    // Response for a create request whose TxnID is already in use. Never modifies the bill.
+    private ActionResult<ApiResponse<BillResponseDto>> ExistingBillResult(Bill existing, BillCreateDto dto)
+    {
+        if (existing.Status == "Deleted")
+            return Conflict(ApiResponse<BillResponseDto>
+                .Fail($"Bill with TxnID '{existing.TxnID}' was already submitted and has been deleted."));
+
+        if (!HasSameContent(existing, dto))
+            return Conflict(ApiResponse<BillResponseDto>
+                .Fail($"Bill with TxnID '{existing.TxnID}' was already submitted with different contents."));
+
+        return Ok(ApiResponse<BillResponseDto>.Ok(MapToResponse(existing), "Bill already exists."));
+    }
+
+    // Compares only what the client decides. Cost, amount, status and line IDs are
+    // left out because the server or the QuickBooks sync changes them.
+    private static bool HasSameContent(Bill bill, BillCreateDto dto)
+    {
+        if (bill.VendorRef_ListID != dto.VendorRef_ListID ||
+            bill.RefNumber != dto.RefNumber ||
+            (bill.Memo ?? string.Empty) != (dto.Memo ?? string.Empty))
+            return false;
+
+        var saved = bill.LineItems
+            .OrderBy(l => l.SeqNum)
+            .Select(l => (l.ItemRef_ListID, l.Quantity, l.InventorySiteRef_ListID));
+
+        // Quantity is stored as decimal(16,6), so round the request the way MySQL does.
+        var requested = (dto.LineItems ?? [])
+            .Select(l => (
+                l.ItemRef_ListID,
+                Quantity: l.Quantity.HasValue
+                    ? Math.Round(l.Quantity.Value, 6, MidpointRounding.AwayFromZero)
+                    : (decimal?)null,
+                l.InventorySiteRef_ListID));
+
+        return saved.SequenceEqual(requested);
     }
 
     // ─── Mappers ──────────────────────────────────────────────────────────────

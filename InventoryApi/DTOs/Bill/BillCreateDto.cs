@@ -4,6 +4,11 @@ namespace InventoryApi.DTOs.Bill;
 
 public class BillCreateDto
 {
+    /// <summary>
+    /// Optional client-generated GUID. Sending the same TxnID again returns the
+    /// bill already created instead of adding a duplicate.
+    /// </summary>
+    public string? TxnID                         { get; set; }
     public string? VendorRef_ListID              { get; set; }
     public string? VendorRef_FullName            { get; set; }
     public string? APAccountRef_ListID           { get; set; }
