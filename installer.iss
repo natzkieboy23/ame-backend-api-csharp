@@ -10,7 +10,7 @@
 ; ============================================================
 
 #define AppName         "AME Inventory Management"
-#define AppVersion      "1.0.0"
+#define AppVersion      "1.0.2"
 #define AppPublisher    "AME"
 #define AppURL          "http://localhost:5141"
 #define AppExe          "InventoryApi.exe"

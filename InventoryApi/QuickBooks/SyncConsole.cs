@@ -219,67 +219,137 @@ public static class SyncConsole
 
     private static async Task RunOptionAsync(char key, string mysqlConn, QuickBooksConfig qbConfig)
     {
+        string opName = key switch
+        {
+            '1' => "VendorSync",
+            '2' => "ItemSync",
+            '3' => "InventorySiteSync",
+            '4' => "ItemSiteSync",
+            '5' => "BillPush",
+            '7' => "UOMSetSync",
+            '8' => "PriceLevelSync",
+            _   => $"Option[{key}]",
+        };
+
+        string label = key switch
+        {
+            '1' => "Vendors",
+            '2' => "Item Inventory",
+            '3' => "Inventory Sites",
+            '4' => "Item Sites (Quantity)",
+            '5' => "Bills",
+            '7' => "UOM Sets",
+            '8' => "Price Levels",
+            _   => opName,
+        };
+
         Console.WriteLine();
         var sw = System.Diagnostics.Stopwatch.StartNew();
 
+        using var logger = new SyncLogger(opName);
+
+        Console.ForegroundColor = ConsoleColor.DarkGray;
+        Console.WriteLine($"  Log: {logger.LogPath}");
+        Console.ResetColor();
+
         try
         {
-            if (key == '5')
+            // ── Open QB session ──────────────────────────────────────────────
+            QbSession session;
+            try
             {
-                Ui.Header("  ── Batch Sync Bills to QuickBooks ───────────────────────");
-                using var session = new QbSession(qbConfig);
+                session = new QbSession(qbConfig);
+                if (key == '5')
+                    Ui.Header("  ── Batch Sync Bills to QuickBooks ───────────────────────");
+                else
+                    Ui.Header($"  ── Pull {label} from QuickBooks ──────────────────────────");
+
                 Console.WriteLine("  Opening QuickBooks session...");
                 session.Open();
                 Ui.Ok($"  Session opened.  (QBXML {session.QbXmlVersion})");
-
-                var push = new BillPush(mysqlConn, session);
-                await push.RunAsync();
+                logger.Info($"QB session opened  (QBXML {session.QbXmlVersion}  app={qbConfig.AppName})");
             }
-            else
+            catch (Exception ex)
             {
-                string label = key switch
-                {
-                    '1' => "Vendor",
-                    '2' => "Item Inventory",
-                    '3' => "Inventory Site",
-                    '4' => "Item Sites (Quantity)",
-                    '7' => "UOM Sets",
-                    _   => "Price Levels",
-                };
-                Ui.Header($"  ── Pull {label} from QuickBooks ──────────────────────────");
-
-                using var session = new QbSession(qbConfig);
-                Console.WriteLine("  Opening QuickBooks session...");
-                session.Open();
-                Ui.Ok($"  Session opened.  (QBXML {session.QbXmlVersion})");
-
-                SyncResult result = key switch
-                {
-                    '1' => await new VendorSync(mysqlConn, session).RunAsync(),
-                    '2' => await new ItemSync(mysqlConn, session).RunAsync(),
-                    '3' => await new InventorySiteSync(mysqlConn, session).RunAsync(),
-                    '4' => await new ItemSiteSync(mysqlConn, session).RunAsync(),
-                    '7' => await new UOMSetSync(mysqlConn, session).RunAsync(),
-                    _   => await new PriceLevelSync(mysqlConn, session).RunAsync(),
-                };
-
                 sw.Stop();
-                Console.WriteLine();
-                Ui.Ok($"  Done in {sw.Elapsed.TotalSeconds:F2}s  —  {result}");
+                logger.Exception("Failed to open QuickBooks session", ex);
+                Ui.Error($"  Failed to open QuickBooks session: {ex.InnerException?.Message ?? ex.Message}");
+                return;
             }
+
+            using (session)
+            {
+                if (key == '5')
+                {
+                    // ── BillPush (detailed internal logging via SyncLogger) ───
+                    var push = new BillPush(mysqlConn, session, logger);
+                    await push.RunAsync();
+                }
+                else
+                {
+                    // ── Pull syncs ────────────────────────────────────────────
+                    logger.Info($"Sending {opName} query to QuickBooks...");
+
+                    SyncResult result;
+                    try
+                    {
+                        result = key switch
+                        {
+                            '1' => await new VendorSync(mysqlConn, session).RunAsync(),
+                            '2' => await new ItemSync(mysqlConn, session).RunAsync(),
+                            '3' => await new InventorySiteSync(mysqlConn, session).RunAsync(),
+                            '4' => await new ItemSiteSync(mysqlConn, session).RunAsync(),
+                            '7' => await new UOMSetSync(mysqlConn, session).RunAsync(),
+                            _   => await new PriceLevelSync(mysqlConn, session).RunAsync(),
+                        };
+                    }
+                    catch (MySqlConnector.MySqlException ex)
+                    {
+                        sw.Stop();
+                        logger.Exception($"MySQL error during {opName}", ex);
+                        Ui.Error($"  MySQL error: {ex.Message}");
+                        return;
+                    }
+                    catch (InvalidOperationException ex)
+                    {
+                        sw.Stop();
+                        logger.Exception($"QB/operation error during {opName}", ex);
+                        Ui.Error($"  Error: {ex.Message}");
+                        return;
+                    }
+
+                    sw.Stop();
+                    var summary = result.ToString();
+                    logger.Complete(summary, sw.Elapsed.TotalSeconds);
+                    Console.WriteLine();
+                    Ui.Ok($"  Done in {sw.Elapsed.TotalSeconds:F2}s  —  {summary}");
+                }
+            }
+        }
+        catch (MySqlConnector.MySqlException ex)
+        {
+            sw.Stop();
+            logger.Exception($"Unhandled MySQL error in {opName}", ex);
+            Console.WriteLine();
+            Ui.Error($"  MySQL error: {ex.Message}");
+            if (ex.InnerException is not null)
+                Ui.Error($"  Inner: {ex.InnerException.Message}");
         }
         catch (InvalidOperationException ex)
         {
             sw.Stop();
+            logger.Exception($"Unhandled operation error in {opName}", ex);
             Console.WriteLine();
             Ui.Error($"  Error: {ex.Message}");
         }
         catch (Exception ex)
         {
             sw.Stop();
+            logger.Exception($"Unexpected error in {opName}", ex);
             Console.WriteLine();
             Ui.Error($"  Unexpected error: {ex.Message}");
-            Ui.Error($"  {ex.StackTrace}");
+            if (ex.InnerException is not null)
+                Ui.Error($"  Inner: {ex.InnerException.Message}");
         }
     }
 }

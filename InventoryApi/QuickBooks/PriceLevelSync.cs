@@ -156,7 +156,7 @@ public class PriceLevelSync(string mysqlConn, QbSession session)
             if (aff == 1) inserted++; else updated++;
 
             // Replace child rows for this price level
-            await conn.ExecuteAsync(deleteChildSql, new { parent.ListID });
+            await conn.ExecuteAsync(deleteChildSql, new { IDKEY = parent.ListID });
 
             var rows = children.Where(c => c.IDKEY == parent.ListID).ToList();
             if (rows.Count > 0)
