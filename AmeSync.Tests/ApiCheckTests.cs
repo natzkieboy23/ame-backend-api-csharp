@@ -24,6 +24,17 @@ public class ApiCheckTests
     [InlineData("<html>router</html>", HttpStatusCode.OK)]
     [InlineData("", HttpStatusCode.NotFound)]
     public async Task Another_program_is_not_the_api(string body, HttpStatusCode code) => Assert.StartsWith("Something else", (await Run(body, code)).Text);
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Api_without_its_database_is_not_ok(bool hangs)
+    {
+        var http = new HttpClient(new Fake(r => r.RequestUri!.AbsolutePath.StartsWith("/swagger")
+            ? new(HttpStatusCode.OK) { Content = new StringContent("Inventory Management API /api/transferinventory") }
+            : hangs ? throw new TaskCanceledException() : new(HttpStatusCode.InternalServerError)));
+        var s = await ApiCheck.RunAsync(http, "http://pc:5141");
+        Assert.False(s.Ok); Assert.Contains("cannot read its database", s.Text);
+    }
     [Fact] public async Task No_answer_is_not_running()
     {
         var s = await ApiCheck.RunAsync(new HttpClient(new Fake(_ => throw new HttpRequestException("refused"))), "http://pc:5141");
