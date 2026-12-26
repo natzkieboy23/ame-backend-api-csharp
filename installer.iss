@@ -6,11 +6,11 @@
 ;    1. Run publish.ps1 first  (creates the publish\ folder)
 ;    2. Open this file in Inno Setup IDE
 ;    3. Click Build > Compile  (or press F9)
-;    Output: installer-output\AME-Inventory-Setup-1.0.0.exe
+;    Output: installer-output\AME-Inventory-Setup-2.0.0.exe
 ; ============================================================
 
 #define AppName         "AME Inventory Management"
-#define AppVersion      "1.0.2"
+#define AppVersion      "2.0.0"
 #define AppPublisher    "AME"
 #define AppURL          "http://localhost:5141"
 #define AppExe          "InventoryApi.exe"
@@ -43,16 +43,27 @@ WizardStyle=modern
 ; Main executable — built by publish.ps1
 Source: "publish\{#AppExe}"; DestDir: "{app}"; Flags: ignoreversion
 
+; Desktop sync app - built by publish.ps1. It imports the API's appsettings.json on first run.
+Source: "publish\AmeSync\*"; DestDir: "{app}\AmeSync"; Flags: ignoreversion recursesubdirs
+
 ; Config file — only install if not already present (preserves user settings on upgrade)
 Source: "publish\appsettings.json"; DestDir: "{app}"; Flags: onlyifdoesntexist
 
+; Settings, bill journal and logs of the sync app; every Windows user of this PC must be able to write them
+[Dirs]
+Name: "{commonappdata}\AME Inventory"; Permissions: users-modify
+
+; The console does not know the bill journal, so it must not be used next to the new app
+[InstallDelete]
+Type: files; Name: "{commondesktop}\AME Sync Console.lnk"
+Type: files; Name: "{group}\AME Sync Console.lnk"
+
 ; ── Start Menu / Desktop shortcuts ─────────────────────────
 [Icons]
-; Desktop shortcut → launches interactive Sync Console in a cmd window
-Name: "{commondesktop}\AME Sync Console";    Filename: "{app}\{#AppExe}"; Parameters: "--sync"; WorkingDir: "{app}"; Comment: "AME QuickBooks Sync Console"
+Name: "{commondesktop}\AME Inventory Sync";  Filename: "{app}\AmeSync\AmeSync.exe"; WorkingDir: "{app}\AmeSync"; Comment: "Sync with QuickBooks"
 
 ; Start Menu shortcuts
-Name: "{group}\AME Sync Console";            Filename: "{app}\{#AppExe}"; Parameters: "--sync"; WorkingDir: "{app}"; Comment: "AME QuickBooks Sync Console"
+Name: "{group}\AME Inventory Sync";          Filename: "{app}\AmeSync\AmeSync.exe"; WorkingDir: "{app}\AmeSync"; Comment: "Sync with QuickBooks"
 Name: "{group}\AME Inventory API (Swagger)"; Filename: "{#AppURL}";       Comment: "Open API in browser"
 Name: "{group}\Uninstall AME Inventory";     Filename: "{uninstallexe}"
 
@@ -66,6 +77,15 @@ var
 begin
   Exec(ExpandConstant('{sys}\sc.exe'), Params, '', SW_HIDE,
        ewWaitUntilTerminated, ResultCode);
+end;
+
+{ ── Before files are copied: stop the service, whose exe is in use. net stop waits until it has stopped. ─ }
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec(ExpandConstant('{sys}\net.exe'), 'stop "{#ServiceName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Result := '';
 end;
 
 { ── After files are copied: register and start the service ─ }
@@ -106,4 +126,4 @@ begin
 end;
 
 [Messages]
-FinishedLabel=Setup has finished installing {#AppName}.%n%n  API is running at:  http://localhost:5141%n  Swagger UI opens at the same address.%n%n  To sync with QuickBooks, use the [AME Sync Console] shortcut on your desktop.
+FinishedLabel=Setup has finished installing {#AppName}.%n%n  API is running at:  http://localhost:5141%n  Swagger UI opens at the same address.%n%n  To sync with QuickBooks, use the [AME Inventory Sync] shortcut on your desktop.

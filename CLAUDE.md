@@ -42,6 +42,14 @@ The single project produces one exe that behaves differently depending on args:
 - **Decimal precision**: all decimal columns use `HasPrecision(16, 6)` configured in `InventoryDbContext.OnModelCreating`.
 - **Raw SQL**: `BillPush`, `ItemSync`, `VendorSync`, `InventorySiteSync` use **Dapper** directly (not EF) for upsert performance.
 
+### Desktop sync app (`AmeSync.App`, `AmeSync.Core`, `AmeSync.Tests`)
+WPF replacement for the sync console (WPF-UI + CommunityToolkit.Mvvm). Spec: `docs/superpowers/specs/2026-12-26-ame-sync-wpf-design.md`.
+- `AmeSync.Core` has all logic: `Qb/` (session on one STA thread), `Pulls/`, `Bills/`, `Runs/`, `Config/`. `AmeSync.App` is UI only and must stay x86 (QBXMLRP2 is 32-bit in-process COM).
+- **Bills are never sent twice**: `BillSender` writes `bill-journal.json` before each request. An unsettled entry blocks resending until the operator settles it. A damaged journal disables sending; never treat it as empty.
+- Data is in `C:\ProgramData\AME Inventory`. Set `AMESYNC_DATA_DIR` to run a test copy with its own settings and journal.
+- Tests: `dotnet test AmeSync.Tests`. MySQL tests need `AMESYNC_TEST_MYSQL` (a server connection string); they create and drop their own database.
+- The `--sync` console does not know the journal. Do not send bills with both. It is removed once the app has passed tests on real QuickBooks.
+
 ### QuickBooks Integration (`QuickBooks/`)
 - `QbSession`: wraps the COM object `QBXMLRP2.RequestProcessor` (registered by QuickBooks Desktop). Negotiates the highest supported QBXML version via `HostQueryRq` on `Open()`.
 - **Pull syncs** (`ItemSync`, `VendorSync`, `InventorySiteSync`): send a QBXML query, parse the XML response, upsert into MySQL with `INSERT … ON DUPLICATE KEY UPDATE`.
