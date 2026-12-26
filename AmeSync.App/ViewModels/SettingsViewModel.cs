@@ -112,9 +112,14 @@ public sealed partial class SettingsViewModel : ObservableObject
                 await conn.OpenAsync();
                 return conn.ServerVersion;
             });
+            Log.Information("Database test: connected to {Database} on {Server}:{Port} as {User}", config.Database, config.Server, config.Port, config.User);
             _host.Notify("Database connected", $"{config.Database} on {config.Server}, MySQL {version}.");
         }
-        catch (Exception ex) { _host.Notify("Database not connected", ex.Message, error: true); }
+        catch (Exception ex)
+        {
+            Log.Warning("Database test failed for {Database} on {Server}:{Port} as {User}: {Error}", config.Database, config.Server, config.Port, config.User, ex.Message);
+            _host.Notify("Database not connected", ex.Message, error: true);
+        }
     }
 
     [RelayCommand(CanExecute = nameof(Free))]

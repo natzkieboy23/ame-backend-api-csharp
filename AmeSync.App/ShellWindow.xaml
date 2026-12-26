@@ -10,6 +10,8 @@
   <ui:FluentWindow.Resources>
     <DataTemplate DataType="{x:Type vm:HomeViewModel}"><v:HomeView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:BillsViewModel}"><v:BillsView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:TransfersViewModel}"><v:TransfersView /></DataTemplate>
+    <DataTemplate DataType="{x:Type vm:LogsViewModel}"><v:LogsView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:ActivityViewModel}"><v:ActivityView /></DataTemplate>
     <DataTemplate DataType="{x:Type vm:SettingsViewModel}"><v:SettingsView /></DataTemplate>
   </ui:FluentWindow.Resources>

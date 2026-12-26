@@ -21,6 +21,12 @@ public static partial class LogReader
     [GeneratedRegex(@"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\.\d{3} [+-]\d{2}:\d{2} \[(\w{3})\] (.*)$")]
     private static partial Regex EntryLine();
 
+    /// <summary>Days that have a log, newest first. Today is always there.</summary>
+    public static IReadOnlyList<DateTime> Days(string dir) =>
+        (Directory.Exists(dir) ? Directory.EnumerateFiles(dir, "sync-app-????????.log") : [])
+        .Select(f => DateTime.TryParseExact(Path.GetFileNameWithoutExtension(f)[^8..], "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : DateTime.Today)
+        .Append(DateTime.Today).Distinct().OrderDescending().ToList();
+
     /// <summary>The last <see cref="MaxEntries"/> entries of one day, oldest first.</summary>
     public static IReadOnlyList<LogLine> ReadDay(string dir, DateTime day)
     {

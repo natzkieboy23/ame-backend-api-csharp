@@ -2,6 +2,7 @@ using System.Windows.Threading;
 using AmeSync.Bills;
 using AmeSync.Pulls;
 using AmeSync.Runs;
+using AmeSync.Transfers;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Dapper;
@@ -43,11 +44,14 @@ public sealed partial class HomeViewModel : ObservableObject
     public AppHost Host { get; }
     public IReadOnlyList<PullRowViewModel> Rows { get; }
     public Action? ReviewBills { get; set; }
+    public Action? ReviewTransfers { get; set; }
 
     [ObservableProperty] private bool? _databaseOk;
     [ObservableProperty] private string _databaseText = "Checking...";
     [ObservableProperty] private int _pendingBills;
     [ObservableProperty] private string? _billsText;
+    [ObservableProperty] private int _pendingTransfers;
+    [ObservableProperty] private string? _transfersText;
 
     public HomeViewModel(AppHost host)
     {
@@ -79,19 +83,26 @@ public sealed partial class HomeViewModel : ObservableObject
         var config = Host.Config;
         try
         {
-            var (counts, bills) = await Task.Run(async () =>
+            var (counts, bills, transfers) = await Task.Run(async () =>
             {
                 await using var conn = new MySqlConnection(config.ConnectionString);
                 await conn.OpenAsync();
                 var found = new List<long>();
                 // Table names are constants from PullCatalog, never user input.
                 foreach (var p in PullCatalog.All) found.Add(await conn.ExecuteScalarAsync<long>($"SELECT COUNT(*) FROM {p.Table}"));
-                return (found, await new BillStore(config.ConnectionString).GetPendingAsync());
+                var waiting = await new BillStore(config.ConnectionString).GetPendingAsync();
+                // An older database has no transfer tables. The Transfers page tells; the rest must keep working.
+                IReadOnlyList<PendingTransfer> moves = [];
+                try { moves = await new TransferStore(config.ConnectionString).GetPendingAsync(); }
+                catch (MySqlException ex) when (ex.ErrorCode == MySqlErrorCode.NoSuchTable) { }
+                return (found, waiting, moves);
             });
             for (var i = 0; i < Rows.Count; i++) Rows[i].Count = counts[i].ToString("N0");
             (DatabaseOk, DatabaseText) = (true, $"{config.Database} on {config.Server}");
             PendingBills = bills.Count;
-            BillsText = Describe(bills);
+            BillsText = Describe(bills.Select(b => (b.Bill.TxnID, BillCheck.Run(b).Problems.Count > 0)).ToList(), Host.Journal);
+            PendingTransfers = transfers.Count;
+            TransfersText = Describe(transfers.Select(t => (t.Transfer.TxnID, TransferCheck.Run(t).Problems.Count > 0)).ToList(), Host.TransferJournal);
         }
         catch (Exception ex)
         {
@@ -99,25 +110,27 @@ public sealed partial class HomeViewModel : ObservableObject
             (DatabaseOk, DatabaseText) = (false, ex.Message);
             PendingBills = 0;
             BillsText = null;
+            PendingTransfers = 0;
+            TransfersText = null;
         }
         finally { _refreshing = false; }
         if (config != Host.Config) await RefreshAsync();   // the settings changed meanwhile
     }
 
-    private string? Describe(IReadOnlyList<PendingBill> bills)
+    private static string? Describe(IReadOnlyList<(string Id, bool Broken)> waiting, Func<BillJournal> open)
     {
-        if (bills.Count == 0) return null;
+        if (waiting.Count == 0) return null;
         try
         {
-            var journal = Host.Journal();
-            var unclear = bills.Count(b => journal.Find(b.Bill.TxnID) is not null);
-            var broken = bills.Count(b => journal.Find(b.Bill.TxnID) is null && BillCheck.Run(b).Problems.Count > 0);
-            var parts = new List<string> { $"{bills.Count - unclear - broken} ready to send" };
+            var journal = open();
+            var unclear = waiting.Count(w => journal.Find(w.Id) is not null);
+            var broken = waiting.Count(w => w.Broken && journal.Find(w.Id) is null);
+            var parts = new List<string> { $"{waiting.Count - unclear - broken} ready to send" };
             if (broken > 0) parts.Add(broken == 1 ? "1 needs fixing" : $"{broken} need fixing");
             if (unclear > 0) parts.Add($"{unclear} to check in QuickBooks");
             return string.Join(", ", parts);
         }
-        catch (Exception) { return $"{bills.Count} waiting"; }   // the Bills page explains the damaged journal
+        catch (Exception) { return $"{waiting.Count} waiting"; }   // the page itself explains the damaged journal
     }
 
     private bool Free => !Host.Busy;
@@ -125,6 +138,7 @@ public sealed partial class HomeViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(Free))] private Task SyncOne(PullRowViewModel row) => RunAsync([row.Info]);
     [RelayCommand] private void Cancel() => Host.Cancel();
     [RelayCommand] private void Review() => ReviewBills?.Invoke();
+    [RelayCommand] private void ReviewMoves() => ReviewTransfers?.Invoke();
 
     private async Task RunAsync(IReadOnlyList<PullInfo> pulls)
     {
@@ -137,6 +151,7 @@ public sealed partial class HomeViewModel : ObservableObject
             if (u.State == PullState.Done) ok++; else failed++;
             Host.Record(new(u.Key, row.Info.Label, DateTime.Now, u.State == PullState.Done, u.Text, u.Seconds));
         }
+        Log.Information("Sync started: {Lists} into {Database}", string.Join(", ", pulls.Select(p => p.Label)), Host.Config.Database);
         try
         {
             if (!await Host.WithQuickBooksAsync((qb, cfg, ct) =>
@@ -145,7 +160,7 @@ public sealed partial class HomeViewModel : ObservableObject
             if (failed > 0) Host.Notify("Sync finished with problems", $"{ok} lists synced, {failed} failed. See the rows for details.", error: true);
             else Host.Notify("Sync finished", pulls.Count == 1 ? $"{pulls[0].Label} is up to date." : "All lists are up to date.");
         }
-        catch (OperationCanceledException) { Host.Notify("Cancelled", "Lists that had already finished are saved."); }
+        catch (OperationCanceledException) { Log.Warning("Sync cancelled"); Host.Notify("Cancelled", "Lists that had already finished are saved."); }
         catch (Exception ex) { Host.Notify("QuickBooks sync could not start", ex.Message, error: true); }
         await RefreshAsync();
     }

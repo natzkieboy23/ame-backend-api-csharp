@@ -65,4 +65,43 @@
       </Setter.Value>
     </Setter>
   </Style>
+
+  <!-- Pages that list records waiting for QuickBooks. -->
+  <Style x:Key="Notice" TargetType="Border">
+    <Setter Property="CornerRadius" Value="6" /><Setter Property="Padding" Value="12,10" /><Setter Property="Margin" Value="0,0,0,12" />
+  </Style>
+  <Style x:Key="CellText" TargetType="TextBlock">
+    <Setter Property="VerticalAlignment" Value="Center" /><Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="Margin" Value="4,0" />
+    <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+  </Style>
+  <Style x:Key="CellNumber" TargetType="TextBlock" BasedOn="{StaticResource CellText}"><Setter Property="HorizontalAlignment" Value="Right" /></Style>
+  <Style x:Key="Head" TargetType="DataGridColumnHeader">
+    <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="DataGridColumnHeader">
+          <Border Background="Transparent" BorderBrush="{DynamicResource ControlStrokeColorDefaultBrush}" BorderThickness="0,0,0,1" Padding="4,6">
+            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" TextElement.Foreground="{TemplateBinding Foreground}" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+  <Style x:Key="HeadNumber" TargetType="DataGridColumnHeader" BasedOn="{StaticResource Head}"><Setter Property="HorizontalContentAlignment" Value="Right" /></Style>
+
+  <!-- Plain rows: runs and log lines. -->
+  <Style x:Key="PlainItem" TargetType="ListBoxItem">
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" /><Setter Property="Padding" Value="10,7" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+          <Border x:Name="Bg" Padding="{TemplateBinding Padding}" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}"><ContentPresenter /></Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bg" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" /></Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
 </ResourceDictionary>

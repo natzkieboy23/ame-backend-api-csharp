@@ -1,0 +1,169 @@
+<UserControl x:Class="AmeSync.App.Views.TransfersView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+  <DockPanel Margin="0,0,0,18">
+    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,14">
+      <ui:Button DockPanel.Dock="Right" Content="Refresh" Icon="{ui:SymbolIcon ArrowClockwise24}" Command="{Binding RefreshCommand}" VerticalAlignment="Center" />
+      <TextBlock Text="Transfers" Style="{StaticResource PageTitle}" />
+    </DockPanel>
+
+    <Border DockPanel.Dock="Top" Style="{StaticResource Notice}" Background="{DynamicResource ErrorSoftBrush}" Visibility="{Binding SendBlockedReason, Converter={StaticResource NullToCollapsed}}">
+      <TextBlock Text="{Binding SendBlockedReason}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+    </Border>
+    <Border DockPanel.Dock="Top" Style="{StaticResource Notice}" Background="{DynamicResource ErrorSoftBrush}" Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}">
+      <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+    </Border>
+
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <ui:Button Content="Cancel" Command="{Binding CancelCommand}" ToolTip="Stops after the current transfer" Margin="0,0,8,0"
+                   IsEnabled="{Binding Host.Cancelling, Converter={StaticResource Not}}" Visibility="{Binding Host.Busy, Converter={StaticResource BoolToVis}}" />
+        <ui:Button Content="Send to QuickBooks" Appearance="Primary" Icon="{ui:SymbolIcon Send24}" Command="{Binding SendCommand}" />
+      </StackPanel>
+      <TextBlock Text="{Binding Footer}" Style="{StaticResource Strong}" VerticalAlignment="Center" />
+    </DockPanel>
+
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="340" MinWidth="280" /><ColumnDefinition Width="12" /><ColumnDefinition MinWidth="320" />
+      </Grid.ColumnDefinitions>
+
+      <Border Style="{StaticResource Panel}" Padding="8">
+        <DockPanel>
+          <ui:TextBox DockPanel.Dock="Top" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="Search site or reference"
+                      Icon="{ui:SymbolIcon Search24}" AutomationProperties.Name="Search transfers" />
+          <ui:Button DockPanel.Dock="Top" Content="Select all ready" Appearance="Transparent" HorizontalAlignment="Left" Margin="0,4" Command="{Binding SelectAllReadyCommand}" />
+          <Grid>
+            <ListBox ItemsSource="{Binding View}" SelectedItem="{Binding Current}" BorderThickness="0" Background="Transparent" Padding="0"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                     AutomationProperties.Name="Waiting transfers">
+              <ListBox.ItemContainerStyle>
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource PillItem}">
+                  <Setter Property="AutomationProperties.Name" Value="{Binding Route}" />
+                </Style>
+              </ListBox.ItemContainerStyle>
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <DockPanel>
+                    <CheckBox IsChecked="{Binding Selected}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Center" MinWidth="0" Padding="0" Margin="0,0,10,0"
+                              AutomationProperties.Name="{Binding Reference, StringFormat=Select transfer {0}}" />
+                    <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                      <TextBlock Text="{Binding Units, StringFormat={}{0:0.######} units}" Style="{StaticResource Strong}" HorizontalAlignment="Right" />
+                      <Border x:Name="Chip" CornerRadius="4" Padding="6,1" Margin="0,3,0,0" HorizontalAlignment="Right" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                        <TextBlock x:Name="ChipText" Text="{Binding StateText}" FontSize="11" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                      </Border>
+                    </StackPanel>
+                    <StackPanel>
+                      <TextBlock Text="{Binding Route}" Style="{StaticResource Strong}" ToolTip="{Binding Route}" />
+                      <TextBlock Style="{StaticResource Muted}" FontSize="12" Margin="0,3,0,0"><Run Text="{Binding Reference, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Date, Mode=OneWay}" /></TextBlock>
+                    </StackPanel>
+                  </DockPanel>
+                  <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding State}" Value="Ready">
+                      <Setter TargetName="Chip" Property="Background" Value="{DynamicResource OkSoftBrush}" /><Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource OkBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="Sent">
+                      <Setter TargetName="Chip" Property="Background" Value="{DynamicResource OkSoftBrush}" /><Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource OkBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="NeedsFixing">
+                      <Setter TargetName="Chip" Property="Background" Value="{DynamicResource WarnSoftBrush}" /><Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource WarnBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="Unclear">
+                      <Setter TargetName="Chip" Property="Background" Value="{DynamicResource WarnSoftBrush}" /><Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource WarnBrush}" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding State}" Value="Rejected">
+                      <Setter TargetName="Chip" Property="Background" Value="{DynamicResource ErrorSoftBrush}" /><Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                    </DataTrigger>
+                  </DataTemplate.Triggers>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Visibility="{Binding Empty, Converter={StaticResource BoolToVis}}">
+              <ui:SymbolIcon Symbol="CheckmarkCircle24" FontSize="32" Foreground="{DynamicResource OkBrush}" />
+              <TextBlock Text="No transfers waiting" Style="{StaticResource Strong}" Margin="0,8,0,0" HorizontalAlignment="Center" />
+              <TextBlock Text="Transfers from the scanner app appear here." Style="{StaticResource Muted}" FontSize="12" HorizontalAlignment="Center" />
+            </StackPanel>
+            <ui:ProgressRing IsIndeterminate="True" Width="32" Height="32" Visibility="{Binding Loading, Converter={StaticResource BoolToVis}}" />
+          </Grid>
+        </DockPanel>
+      </Border>
+
+      <GridSplitter Grid.Column="1" Width="12" HorizontalAlignment="Stretch" Background="Transparent" AutomationProperties.Name="Resize the transfer list" />
+
+      <Border Grid.Column="2" Style="{StaticResource Panel}" Padding="18,16">
+        <DockPanel DataContext="{Binding Current}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
+          <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+            <DockPanel>
+              <TextBlock DockPanel.Dock="Right" Text="{Binding Units, StringFormat={}{0:0.######} units}" FontSize="20" Style="{StaticResource Strong}" Margin="16,0,0,0" />
+              <TextBlock Text="{Binding Route}" FontSize="20" Style="{StaticResource Strong}" ToolTip="{Binding Route}" />
+            </DockPanel>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"><Run Text="{Binding Reference, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Date, Mode=OneWay}" /></TextBlock>
+            <TextBlock Text="{Binding Transfer.Transfer.Memo}" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Visibility="{Binding Transfer.Transfer.Memo, Converter={StaticResource NullToCollapsed}}" />
+          </StackPanel>
+
+          <Border DockPanel.Dock="Top" Visibility="{Binding Message, Converter={StaticResource NullToCollapsed}}">
+            <Border.Style>
+              <Style TargetType="Border" BasedOn="{StaticResource Notice}">
+                <Setter Property="Background" Value="{DynamicResource WarnSoftBrush}" />
+                <Style.Triggers>
+                  <DataTrigger Binding="{Binding State}" Value="Sent"><Setter Property="Background" Value="{DynamicResource OkSoftBrush}" /></DataTrigger>
+                  <DataTrigger Binding="{Binding State}" Value="Rejected"><Setter Property="Background" Value="{DynamicResource ErrorSoftBrush}" /></DataTrigger>
+                </Style.Triggers>
+              </Style>
+            </Border.Style>
+            <StackPanel>
+              <TextBlock Text="{Binding Message}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+              <StackPanel Visibility="{Binding CanResolve, Converter={StaticResource BoolToVis}}">
+                <TextBlock Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,6,0,10"
+                           Text="Look in QuickBooks for a transfer with these sites, reference, date and items. It will not be sent again until you choose." />
+                <WrapPanel>
+                  <ui:Button Content="It is in QuickBooks" Margin="0,0,8,4" CommandParameter="True"
+                             Command="{Binding DataContext.ResolveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                  <ui:Button Content="It is not there" Margin="0,0,0,4" CommandParameter="False"
+                             Command="{Binding DataContext.ResolveCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+                </WrapPanel>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <ScrollViewer DockPanel.Dock="Top" MaxHeight="130" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <StackPanel Margin="0,0,0,6">
+              <ItemsControl ItemsSource="{Binding Check.Problems}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,6">
+                      <ui:SymbolIcon Symbol="ErrorCircle24" FontSize="16" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                      <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding Check.Warnings}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <DockPanel Margin="0,0,0,6">
+                      <ui:SymbolIcon Symbol="Warning24" FontSize="16" Foreground="{DynamicResource WarnBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                      <TextBlock Text="{Binding Mode=OneWay}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+                    </DockPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+
+          <DataGrid ItemsSource="{Binding Transfer.Lines}" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                    CanUserSortColumns="False" ColumnHeaderStyle="{StaticResource Head}" CanUserAddRows="False" CanUserReorderColumns="False" SelectionMode="Single" BorderThickness="0" Background="Transparent"
+                    EnableRowVirtualization="True" AutomationProperties.Name="Line items">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Item" Width="*" MinWidth="120" Binding="{Binding ItemRef_FullName}" ElementStyle="{StaticResource CellText}" />
+              <DataGridTextColumn Header="Quantity" Width="90" Binding="{Binding Quantity, StringFormat=0.######}" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource HeadNumber}" />
+              <DataGridTextColumn Header="At From site" Width="110" Binding="{Binding OnHand, StringFormat=0.######, TargetNullValue=-}" ElementStyle="{StaticResource CellNumber}" HeaderStyle="{StaticResource HeadNumber}" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>

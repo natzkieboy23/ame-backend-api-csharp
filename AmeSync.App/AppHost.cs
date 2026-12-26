@@ -16,6 +16,8 @@ public sealed partial class AppHost(SyncConfig config) : ObservableObject
     private CancellationTokenSource? _cts;
     private BillJournal? _journal;
     private string? _journalDatabase;
+    private BillJournal? _transferJournal;
+    private string? _transferJournalDatabase;
 
     public SyncConfig Config { get; private set; } = config;
     public RunHistory History { get; } = new(AppPaths.HistoryFile);
@@ -41,6 +43,8 @@ public sealed partial class AppHost(SyncConfig config) : ObservableObject
     {
         config.Save(AppPaths.ConfigFile);
         Config = config;
+        Log.Information("Settings saved: {Database} on {Server}:{Port} as {User}, company file {File}", config.Database, config.Server, config.Port, config.User,
+            config.CompanyFile.Length > 0 ? config.CompanyFile : "(the one open in QuickBooks)");
         ConfigSaved?.Invoke();
     }
 
@@ -57,6 +61,14 @@ public sealed partial class AppHost(SyncConfig config) : ObservableObject
         if (_journal is null || _journalDatabase != Config.Database)
             (_journal, _journalDatabase) = (new BillJournal(AppPaths.JournalFile, Config.Database), Config.Database);
         return _journal;
+    }
+
+    /// <summary>The same for transfers, in a file of its own.</summary>
+    public BillJournal TransferJournal()
+    {
+        if (_transferJournal is null || _transferJournalDatabase != Config.Database)
+            (_transferJournal, _transferJournalDatabase) = (new BillJournal(AppPaths.TransferJournalFile, Config.Database), Config.Database);
+        return _transferJournal;
     }
 
     /// <summary>Redraws "5 min ago".</summary>
