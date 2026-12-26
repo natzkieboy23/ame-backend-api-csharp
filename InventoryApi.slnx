@@ -1,3 +1,6 @@
 <Solution>
+  <Project Path="AmeSync.App/AmeSync.App.csproj" />
+  <Project Path="AmeSync.Core/AmeSync.Core.csproj" />
+  <Project Path="AmeSync.Tests/AmeSync.Tests.csproj" />
   <Project Path="InventoryApi/InventoryApi.csproj" />
 </Solution>

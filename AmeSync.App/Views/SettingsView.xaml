@@ -1,0 +1,76 @@
+<UserControl x:Class="AmeSync.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml">
+  <UserControl.Resources>
+    <Style x:Key="Label" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+      <Setter Property="Margin" Value="0,0,0,6" /><Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style x:Key="Hint" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+      <Setter Property="FontSize" Value="12" /><Setter Property="TextWrapping" Value="Wrap" /><Setter Property="Margin" Value="0,6,0,0" />
+    </Style>
+  </UserControl.Resources>
+  <DockPanel Margin="0,0,0,18">
+    <TextBlock DockPanel.Dock="Top" Text="Settings" Style="{StaticResource PageTitle}" Margin="0,0,0,14" />
+    <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+      <ui:Button DockPanel.Dock="Right" Content="Save settings" Appearance="Primary" Icon="{ui:SymbolIcon Save24}" Command="{Binding SaveCommand}" />
+      <TextBlock Text="{Binding VersionText}" Style="{StaticResource Muted}" VerticalAlignment="Center" />
+    </DockPanel>
+    <Border DockPanel.Dock="Bottom" CornerRadius="6" Padding="12,10" Margin="0,12,0,0" Background="{DynamicResource ErrorSoftBrush}"
+            Visibility="{Binding Error, Converter={StaticResource NullToCollapsed}}">
+      <TextBlock Text="{Binding Error}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+    </Border>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,12,0" Focusable="False">
+      <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="760" /></Grid.ColumnDefinitions>
+    <StackPanel>
+        <Border CornerRadius="6" Padding="12,10" Margin="0,0,0,12" Background="{DynamicResource WarnSoftBrush}" Visibility="{Binding ApiWarning, Converter={StaticResource NullToCollapsed}}">
+          <TextBlock Text="{Binding ApiWarning}" Style="{StaticResource Body}" TextWrapping="Wrap" />
+        </Border>
+
+        <Border Style="{StaticResource Panel}" Padding="18,16" Margin="0,0,0,12">
+          <StackPanel>
+            <TextBlock Text="Database" Style="{StaticResource SectionTitle}" />
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
+              <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="12" /><RowDefinition /><RowDefinition Height="12" /><RowDefinition /></Grid.RowDefinitions>
+              <StackPanel><TextBlock Text="Server" Style="{StaticResource Label}" /><ui:TextBox Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Server" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="Port" Style="{StaticResource Label}" /><ui:NumberBox Value="{Binding Port, Mode=TwoWay}" MaxDecimalPlaces="0" AutomationProperties.Name="Port" /></StackPanel>
+              <StackPanel Grid.Row="2"><TextBlock Text="Database name" Style="{StaticResource Label}" /><ui:TextBox Text="{Binding Database, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Database name" /></StackPanel>
+              <StackPanel Grid.Row="2" Grid.Column="2"><TextBlock Text="User" Style="{StaticResource Label}" /><ui:TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="User" /></StackPanel>
+              <StackPanel Grid.Row="4"><TextBlock Text="Password" Style="{StaticResource Label}" /><ui:PasswordBox Password="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Password" /></StackPanel>
+              <TextBlock Grid.Row="4" Grid.Column="2" Text="Leave blank to keep the saved password. It is stored encrypted." Style="{StaticResource Hint}" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+            </Grid>
+            <ui:Button Content="Test database" Icon="{ui:SymbolIcon Database24}" Command="{Binding TestDatabaseCommand}" Margin="0,14,0,0" />
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}" Padding="18,16" Margin="0,0,0,12">
+          <StackPanel>
+            <TextBlock Text="QuickBooks" Style="{StaticResource SectionTitle}" />
+            <TextBlock Text="Company file" Style="{StaticResource Label}" />
+            <DockPanel>
+              <ui:Button DockPanel.Dock="Right" Content="Browse" Command="{Binding BrowseCommand}" Margin="8,0,0,0" />
+              <ui:TextBox Text="{Binding CompanyFile, UpdateSourceTrigger=PropertyChanged}" PlaceholderText="The file open in QuickBooks" AutomationProperties.Name="Company file" />
+            </DockPanel>
+            <TextBlock Text="Leave blank to use the file that is open in QuickBooks." Style="{StaticResource Hint}" />
+            <TextBlock Text="Request timeout (seconds)" Style="{StaticResource Label}" Margin="0,14,0,6" />
+            <ui:NumberBox Value="{Binding Timeout, Mode=TwoWay}" MaxDecimalPlaces="0" Width="180" HorizontalAlignment="Left" AutomationProperties.Name="Request timeout in seconds" />
+            <ui:Button Content="Test QuickBooks" Icon="{ui:SymbolIcon PlugConnected24}" Command="{Binding TestQuickBooksCommand}" Margin="0,14,0,0" />
+          </StackPanel>
+        </Border>
+
+        <Border Style="{StaticResource Panel}" Padding="18,16">
+          <DockPanel>
+            <ComboBox DockPanel.Dock="Right" ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Theme}" Width="160" AutomationProperties.Name="Theme" />
+            <StackPanel>
+              <TextBlock Text="Theme" Style="{StaticResource Strong}" />
+              <TextBlock Text="System follows the Windows light or dark setting." Style="{StaticResource Muted}" FontSize="12" />
+            </StackPanel>
+          </DockPanel>
+        </Border>
+      </StackPanel>
+      </Grid>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
