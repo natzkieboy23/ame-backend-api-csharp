@@ -1,0 +1,7 @@
+<Project>
+  <!-- The one version number: shown in the sync app and used by the API and the installer. Raise it before building an installer. -->
+  <PropertyGroup>
+    <Version>2.1.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

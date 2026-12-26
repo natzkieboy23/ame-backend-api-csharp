@@ -6,11 +6,15 @@
 ;    1. Run publish.ps1 first  (creates the publish\ folder)
 ;    2. Open this file in Inno Setup IDE
 ;    3. Click Build > Compile  (or press F9)
-;    Output: installer-output\AME-Inventory-Setup-2.0.0.exe
+;    Output: installer-output\AME-Inventory-Setup-<version>.exe
 ; ============================================================
 
 #define AppName         "AME Inventory Management"
-#define AppVersion      "2.0.0"
+; The version comes from Directory.Build.props, through the published app. Raise it there.
+#define AppVersion GetStringFileInfo(SourcePath + "\publish\AmeSync\AmeSync.exe", "ProductVersion")
+#if AppVersion == ""
+  #error Run publish.ps1 first
+#endif
 #define AppPublisher    "AME"
 #define AppURL          "http://localhost:5141"
 #define AppExe          "InventoryApi.exe"
@@ -37,6 +41,8 @@ RestartIfNeededByRun=no
 ; Installer icon (optional — comment out if you don't have one)
 SetupIconFile=assets\icon.ico
 WizardStyle=modern
+; The sync app stays in the tray when its window is closed: asks the user to exit it first
+AppMutex=Global\AmeSync.SingleInstance
 
 ; ── Files ──────────────────────────────────────────────────
 [Files]

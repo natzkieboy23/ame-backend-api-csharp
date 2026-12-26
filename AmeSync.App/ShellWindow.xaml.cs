@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using AmeSync.App.ViewModels;
+using AmeSync.Ui;
 using WinForms = System.Windows.Forms;
 
 namespace AmeSync.App;
@@ -8,6 +9,7 @@ namespace AmeSync.App;
 public partial class ShellWindow
 {
     private readonly AppHost _host;
+    private readonly ShellViewModel _shell;
     private readonly WinForms.NotifyIcon _tray;
     private bool _exiting, _toldAboutTray;
 
@@ -15,7 +17,8 @@ public partial class ShellWindow
     {
         InitializeComponent();
         _host = host;
-        var shell = new ShellViewModel(host, openSettings);
+        AppTitle.Title = $"AME Inventory Sync {AppVersion.Current}";
+        var shell = _shell = new ShellViewModel(host, openSettings);
         DataContext = shell;
         host.Snackbar.SetSnackbarPresenter(SnackbarHost);
         Loaded += (_, _) => { ThemeHelper.Watch(this, host.Config.Theme); shell.Home.Start(); };
@@ -24,7 +27,7 @@ public partial class ShellWindow
         _tray = new WinForms.NotifyIcon
         {
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!),
-            Text = "AME Inventory Sync",
+            Text = $"AME Inventory Sync {AppVersion.Current}",
             Visible = true,
             ContextMenuStrip = new WinForms.ContextMenuStrip(),
         };
@@ -35,24 +38,26 @@ public partial class ShellWindow
         menu.Add(new WinForms.ToolStripSeparator());
         menu.Add("Exit", null, async (_, _) => await ExitAsync());
         _tray.DoubleClick += (_, _) => ShowFromTray();
+        // Windows is shutting down or signing out: do not hide, leave.
+        Application.Current.SessionEnding += (_, _) => { _exiting = true; _tray.Visible = false; };
     }
 
-    /// <summary>Closing exits, unless QuickBooks work is running: then the window hides and the work continues.</summary>
+    /// <summary>Closing only hides the window. Exit in the tray menu ends the app.</summary>
     protected override void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
         if (_exiting) return;
         e.Cancel = true;
-        if (!_host.Busy) { Exit(); return; }
         Hide();
         if (_toldAboutTray) return;
         _toldAboutTray = true;
-        _tray.ShowBalloonTip(4000, "Still syncing", "The work continues in the background. Use the tray icon to open or exit.", WinForms.ToolTipIcon.Info);
+        _tray.ShowBalloonTip(4000, "AME Inventory Sync is still running", "To open it, double-click this icon. To close it fully, right-click the icon and choose Exit.", WinForms.ToolTipIcon.Info);
     }
 
-    private void ShowFromTray()
+    public void ShowFromTray()
     {
         Show();
+        _ = _shell.Home.RefreshAsync();   // nothing is refreshed while the window is hidden
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
     }

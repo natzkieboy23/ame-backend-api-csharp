@@ -1,3 +1,4 @@
+using AmeSync.Api;
 using AmeSync.Config;
 using AmeSync.Ui;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -18,6 +19,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _password = "";
     [ObservableProperty] private string _companyFile = "";
     [ObservableProperty] private double? _timeout;
+    [ObservableProperty] private string _apiUrl = "";
     [ObservableProperty] private string _theme = "System";
     [ObservableProperty] private string? _error;
     [ObservableProperty] private string? _apiWarning;
@@ -42,7 +44,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         var c = _host.Config;
         (Server, Port, Database, User, Password) = (c.Server, c.Port, c.Database, c.User, "");
-        (CompanyFile, Timeout, Theme, Error) = (c.CompanyFile, c.RequestTimeoutSeconds, c.Theme, null);
+        (CompanyFile, Timeout, ApiUrl, Theme, Error) = (c.CompanyFile, c.RequestTimeoutSeconds, c.ApiUrl, c.Theme, null);
         CompareWithApi();
     }
 
@@ -68,13 +70,14 @@ public sealed partial class SettingsViewModel : ObservableObject
               : string.IsNullOrWhiteSpace(Database) ? "Enter the database name."
               : string.IsNullOrWhiteSpace(User) ? "Enter the database user."
               : Timeout is not (>= 30 and <= 1800) ? "The request timeout must be between 30 and 1800 seconds."
+              : ApiCheck.Clean(ApiUrl) is null ? $"Enter the API address like {ApiCheck.DefaultUrl}."
               : file.Length > 0 && !File.Exists(file) ? "The company file was not found. Leave it blank to use the file open in QuickBooks."
               : null;
         if (Error is not null) return null;
         var config = new SyncConfig
         {
             Server = Server.Trim(), Port = (uint)Port!.Value, Database = Database.Trim(), User = User.Trim(),
-            CompanyFile = file, RequestTimeoutSeconds = (int)Timeout!.Value, Theme = Theme,
+            CompanyFile = file, RequestTimeoutSeconds = (int)Timeout!.Value, ApiUrl = ApiCheck.Clean(ApiUrl)!, Theme = Theme,
         };
         if (Password.Length > 0) config.Password = Password;
         else config.ProtectedPassword = _host.Config.ProtectedPassword;

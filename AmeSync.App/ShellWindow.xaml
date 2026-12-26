@@ -18,7 +18,7 @@
 
   <Grid>
     <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
-    <ui:TitleBar Title="AME Inventory Sync">
+    <ui:TitleBar x:Name="AppTitle" Title="AME Inventory Sync">
       <ui:TitleBar.Icon><ui:ImageIcon Source="pack://application:,,,/app.ico" /></ui:TitleBar.Icon>
     </ui:TitleBar>
 

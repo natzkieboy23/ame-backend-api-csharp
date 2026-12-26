@@ -12,6 +12,8 @@ public sealed class SyncConfig
     public string ProtectedPassword { get; set; } = "";
     public string CompanyFile { get; set; } = "";
     public int RequestTimeoutSeconds { get; set; } = 180;
+    /// <summary>Where the API for the scanner phones runs. Only used to show its status.</summary>
+    public string ApiUrl { get; set; } = AmeSync.Api.ApiCheck.DefaultUrl;
     public string Theme { get; set; } = "System";
 
     [JsonIgnore] public string Password

@@ -4,7 +4,7 @@ namespace AmeSync.Ui;
 
 /// <summary>
 /// "1.0.0 (build 50)" for the window title and Settings. The build number is stamped at build time as
-/// InformationalVersion "1.0.0+build.50" (see Directory.Build.targets: the git commit count).
+/// InformationalVersion, from the Version in Directory.Build.props.
 /// </summary>
 public static class AppVersion
 {

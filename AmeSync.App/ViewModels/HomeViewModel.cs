@@ -1,4 +1,6 @@
+using System.Net.Http;
 using System.Windows.Threading;
+using AmeSync.Api;
 using AmeSync.Bills;
 using AmeSync.Pulls;
 using AmeSync.Runs;
@@ -39,6 +41,7 @@ public sealed partial class PullRowViewModel(PullInfo info, RunRecord? last) : O
 public sealed partial class HomeViewModel : ObservableObject
 {
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(30) };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(3) };
     private bool _refreshing;
 
     public AppHost Host { get; }
@@ -48,6 +51,8 @@ public sealed partial class HomeViewModel : ObservableObject
 
     [ObservableProperty] private bool? _databaseOk;
     [ObservableProperty] private string _databaseText = "Checking...";
+    [ObservableProperty] private bool? _apiOk;
+    [ObservableProperty] private string _apiText = "Checking...";
     [ObservableProperty] private int _pendingBills;
     [ObservableProperty] private string? _billsText;
     [ObservableProperty] private int _pendingTransfers;
@@ -64,7 +69,7 @@ public sealed partial class HomeViewModel : ObservableObject
             SyncOneCommand.NotifyCanExecuteChanged();
             TestQuickBooksCommand.NotifyCanExecuteChanged();
         };
-        host.ConfigSaved += () => { DatabaseOk = null; DatabaseText = "Checking..."; _ = RefreshAsync(); };
+        host.ConfigSaved += () => { DatabaseOk = null; DatabaseText = "Checking..."; ApiOk = null; ApiText = "Checking..."; _ = RefreshAsync(); };
         _timer.Tick += async (_, _) =>
         {
             if (System.Windows.Application.Current.MainWindow is { IsVisible: true }) await RefreshAsync();
@@ -78,6 +83,7 @@ public sealed partial class HomeViewModel : ObservableObject
     {
         foreach (var row in Rows) row.RefreshAge();
         Host.RefreshAge();
+        _ = RefreshApiAsync();
         if (_refreshing) return;
         _refreshing = true;
         var config = Host.Config;
@@ -115,6 +121,13 @@ public sealed partial class HomeViewModel : ObservableObject
         }
         finally { _refreshing = false; }
         if (config != Host.Config) await RefreshAsync();   // the settings changed meanwhile
+    }
+
+    private async Task RefreshApiAsync()
+    {
+        var url = Host.Config.ApiUrl;
+        var state = await ApiCheck.RunAsync(Http, url);
+        if (url == Host.Config.ApiUrl) (ApiOk, ApiText) = (state.Ok, state.Text);   // else the settings changed meanwhile
     }
 
     private static string? Describe(IReadOnlyList<(string Id, bool Broken)> waiting, Func<BillJournal> open)

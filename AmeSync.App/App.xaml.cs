@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using AmeSync.Config;
 using Serilog;
@@ -7,7 +8,10 @@ namespace AmeSync.App;
 public partial class App : Application
 {
     private const string Name = "AME Inventory Sync";
+    // Local: another Windows user cannot be shown a window that is on someone else's desktop.
+    private const string ShowSignal = @"Local\AmeSync.Show";
     private Mutex? _single;
+    private EventWaitHandle? _show;
     private bool _firstFrameDrawn, _toldAboutUiError;
 
     /// <summary>The folder really written to: ProgramData, or the user's AppData when that is locked.</summary>
@@ -38,7 +42,7 @@ public partial class App : Application
         _single = new Mutex(true, @"Global\AmeSync.SingleInstance", out var first);
         if (!first)
         {
-            Tell($"{Name} is already running.", MessageBoxImage.Information);
+            if (!ShowRunningCopy()) Tell($"{Name} is already running.", MessageBoxImage.Information);
             Shutdown();
             return;
         }
@@ -58,6 +62,9 @@ public partial class App : Application
             shell.ContentRendered += (_, _) => { _firstFrameDrawn = true; StartupDiagnostics.Step("window drawn"); };
             MainWindow = shell;
             shell.Show();
+            // A second start opens this window again, which is usually hidden in the tray.
+            _show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowSignal);
+            ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => Dispatcher.BeginInvoke(shell.ShowFromTray), null, Timeout.Infinite, executeOnlyOnce: false);
         }
         catch (Exception ex)
         {
@@ -100,6 +107,20 @@ public partial class App : Application
         }
         openSettings = true;
         return new SyncConfig();
+    }
+
+    [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
+
+    /// <summary>False when the running copy belongs to another Windows user or cannot be reached.</summary>
+    private static bool ShowRunningCopy()
+    {
+        try
+        {
+            using var signal = EventWaitHandle.OpenExisting(ShowSignal);
+            AllowSetForegroundWindow(-1);   // lets the running copy come to the front
+            return signal.Set();
+        }
+        catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException) { return false; }
     }
 
     private static void Tell(string text, MessageBoxImage icon) =>
