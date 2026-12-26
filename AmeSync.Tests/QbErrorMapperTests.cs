@@ -120,7 +120,11 @@ public class QbErrorMapperTests
 
     [Fact]
     public void Other_status_codes_keep_the_plain_wording() =>
-        Assert.Equal("QB 3120: boom", QbErrorMapper.DescribeStatus("3120", "boom"));
+        Assert.Equal("QB 3170: boom", QbErrorMapper.DescribeStatus("3170", "boom"));
+
+    [Fact]
+    public void Missing_record_tells_which_lists_to_sync() =>
+        Assert.StartsWith("QB 3120: boom A vendor, item or site", QbErrorMapper.DescribeStatus("3120", "boom"));
 
     [Fact]
     public void IsAnotherCompanyOpen_is_false_for_unrelated_and_blank_errors()

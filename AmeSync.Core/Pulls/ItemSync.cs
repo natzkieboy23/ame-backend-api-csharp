@@ -38,7 +38,7 @@ public sealed class ItemSync(string mysqlConn, IQbClient qb) : IListPull
 
         if (items.Count == 0) return new SyncResult();
 
-        return await UpsertAsync(items, progress);
+        return await UpsertAsync(items, progress, MissingRows.IsComplete(responseXml, "ItemInventoryQueryRs"));
     }
 
     // ── XML parsing ──────────────────────────────────────────────────────────
@@ -97,7 +97,7 @@ public sealed class ItemSync(string mysqlConn, IQbClient qb) : IListPull
 
     // ── MySQL upsert ─────────────────────────────────────────────────────────
 
-    private async Task<SyncResult> UpsertAsync(List<ItemRow> rows, IProgress<PullProgress> progress)
+    private async Task<SyncResult> UpsertAsync(List<ItemRow> rows, IProgress<PullProgress> progress, bool complete)
     {
         const string sql = """
             INSERT INTO iteminventory (
@@ -182,6 +182,7 @@ public sealed class ItemSync(string mysqlConn, IQbClient qb) : IListPull
             if (result.Total % 100 == 0 || result.Total == rows.Count)
                 progress.Report(new("Saving", result.Total, rows.Count));
         }
+        result = await MissingRows.TurnOffAsync(conn, tx, "iteminventory", rows.Select(r => r.ListID), complete, result);
         await tx.CommitAsync();
         return result;
     }

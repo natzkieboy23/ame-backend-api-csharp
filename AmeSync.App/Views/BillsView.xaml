@@ -98,7 +98,7 @@
               <TextBlock DockPanel.Dock="Right" Text="{Binding Total, StringFormat=N2}" FontSize="20" Style="{StaticResource Strong}" Margin="16,0,0,0" />
               <TextBlock Text="{Binding Vendor}" FontSize="20" Style="{StaticResource Strong}" ToolTip="{Binding Vendor}" />
             </DockPanel>
-            <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"><Run Text="{Binding Reference, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Date, Mode=OneWay}" /></TextBlock>
+            <TextBlock Style="{StaticResource Muted}" Margin="0,4,0,0"><Run Text="{Binding Reference, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Date, Mode=OneWay}" /><Run Text=" · " /><Run Text="{Binding Site, Mode=OneWay}" /></TextBlock>
             <TextBlock Text="{Binding Bill.Bill.Memo}" Style="{StaticResource Body}" TextWrapping="Wrap" Margin="0,8,0,0"
                        Visibility="{Binding Bill.Bill.Memo, Converter={StaticResource NullToCollapsed}}" />
           </StackPanel>

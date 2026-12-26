@@ -22,7 +22,7 @@ public sealed class MySqlTests : IAsyncLifetime
         await using (var c = new MySqlConnection(server)) await c.ExecuteAsync($"CREATE DATABASE {_db}");
         _conn = new MySqlConnectionStringBuilder(server) { Database = _db, UseAffectedRows = true }.ConnectionString;
         await using var conn = new MySqlConnection(_conn);
-        foreach (var s in new[] { "vendor", "bill", "txnitemline", "iteminventory", "itemsites", "transferinventory", "transferinventorylinedetail" }) await conn.ExecuteAsync(Schema(s));
+        foreach (var s in new[] { "vendor", "bill", "txnitemline", "iteminventory", "inventorysite", "itemsites", "transferinventory", "transferinventorylinedetail" }) await conn.ExecuteAsync(Schema(s));
         await conn.ExecuteAsync("CREATE TABLE unitofmeasureset (ListID varchar(36) PRIMARY KEY, Name varchar(100), BaseUnitName varchar(100))");
     }
 
@@ -35,7 +35,7 @@ public sealed class MySqlTests : IAsyncLifetime
 
     private Task<SyncResult> Pull(params (string Id, string Name)[] vendors)
     {
-        var rows = string.Concat(vendors.Select(v => $"<VendorRet><ListID>{v.Id}</ListID><Name>{v.Name}</Name></VendorRet>"));
+        var rows = string.Concat(vendors.Select(v => $"<VendorRet><ListID>{v.Id}</ListID><Name>{v.Name}</Name><IsActive>true</IsActive></VendorRet>"));
         return new VendorSync(_conn, new FakeQb(_ => $"<QBXML><VendorQueryRs statusCode=\"0\">{rows}</VendorQueryRs></QBXML>"))
             .RunAsync(new Progress<PullProgress>());
     }
@@ -92,5 +92,52 @@ public sealed class MySqlTests : IAsyncLifetime
         Assert.Equal("Synced QB-9", await c.ExecuteScalarAsync<string>("SELECT CONCAT(Status, ' ', ExternalGUID) FROM transferinventory WHERE TxnID = 'T1'"));
         Assert.Null(await store.ReloadAsync("T1"));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.MarkSyncedAsync("T1", "QB-10"));
+    }
+
+    [MySqlFact] public async Task Vendor_deleted_in_quickbooks_is_turned_off_and_can_return()
+    {
+        await Pull(("V1", "One"), ("V2", "Two"));
+        await using var c = new MySqlConnection(_conn);
+        await c.ExecuteAsync("INSERT INTO vendor (ListID, Name, IsActive, Status) VALUES ('NEW', 'Made here', 'true', 'ADD')");
+        Assert.Equal(1, (await Pull(("V1", "One"))).TurnedOff);
+        Assert.Equal("NEW:true V1:true V2:false", await c.ExecuteScalarAsync<string>("SELECT GROUP_CONCAT(ListID, ':', IsActive ORDER BY ListID SEPARATOR ' ') FROM vendor"));
+        Assert.Equal(0, (await Pull(("V1", "One"), ("V2", "Two"))).TurnedOff);
+        Assert.Equal("true", await c.ExecuteScalarAsync<string>("SELECT IsActive FROM vendor WHERE ListID = 'V2'"));
+    }
+
+    [MySqlFact] public async Task Too_many_missing_vendors_are_left_alone()
+    {
+        await Pull(Enumerable.Range(1, 12).Select(i => ($"V{i}", $"Vendor {i}")).ToArray());
+        var r = await Pull(("V1", "Vendor 1"));
+        Assert.Equal((0, 11), (r.TurnedOff, r.LeftActive));
+        await using var c = new MySqlConnection(_conn);
+        Assert.Equal(12, await c.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM vendor WHERE IsActive = 'true'"));
+    }
+
+    [MySqlFact] public async Task Old_ids_are_replaced_by_name_and_unknown_ones_block()
+    {
+        await using var c = new MySqlConnection(_conn);
+        await c.ExecuteAsync("""
+            INSERT INTO unitofmeasureset VALUES ('U1','Case','pc');
+            INSERT INTO vendor (ListID, Name, IsActive) VALUES ('V-NEW','Absolute','true');
+            INSERT INTO iteminventory (ListID, FullName, IsActive, UnitOfMeasureSetRef_ListID) VALUES ('I-NEW','Food:Rice','true','U1'),('I-OLD','Food:Rice','false','U1');
+            INSERT INTO inventorysite (ListID, Name, IsActive) VALUES ('S1','Warehouse','true'),('S-NEW','Display','true');
+            INSERT INTO bill (TxnID, VendorRef_ListID, VendorRef_FullName, Status) VALUES ('B1','V-GONE','Absolute','ADD'),('B2','V-GONE','Nobody','ADD');
+            INSERT INTO txnitemlinedetail (TxnLineID, IDKEY, SeqNum, ItemRef_ListID, ItemRef_FullName, InventorySiteRef_ListID, InventorySiteRef_FullName, Quantity, Cost)
+            VALUES ('L1','B1',1,'I-GONE','Food:Rice','S1','Warehouse',1,'5'),('L2','B2',1,'I-NEW','Food:Rice','S1','Warehouse',1,'5');
+            INSERT INTO transferinventory (TxnID, FromInventorySiteRef_ListID, FromInventorySiteRef_FullName, ToInventorySiteRef_ListID, ToInventorySiteRef_FullName, Status) VALUES ('T1','S1','Warehouse','S-GONE','Display','ADD');
+            INSERT INTO transferinventorylinedetail (TxnLineID, IDKEY, SeqNum, ItemRef_ListID, ItemRef_FullName, QuantityTransferred) VALUES ('L1','T1',1,'I-OLD','Food:Rice',1);
+            """);
+        var bills = await new BillStore(_conn).GetPendingAsync();
+        var b1 = bills.Single(b => b.Bill.TxnID == "B1");
+        Assert.Equal(("V-NEW", "I-NEW", "pc"), (b1.Bill.VendorRef_ListID!, b1.Lines[0].ItemRef_ListID!, b1.Lines[0].UnitOfMeasure!));
+        Assert.Empty(BillCheck.Run(b1).Problems);
+        Assert.Equal(2, BillCheck.Run(b1).Warnings.Count);
+        Assert.Contains("Sync Vendors", Assert.Single(BillCheck.Run(bills.Single(b => b.Bill.TxnID == "B2")).Problems));
+
+        var t = Assert.Single(await new TransferStore(_conn).GetPendingAsync());
+        Assert.Equal(("S-NEW", "I-NEW"), (t.Transfer.ToSite_ListID!, t.Lines[0].ItemRef_ListID!));
+        Assert.Empty(TransferCheck.Run(t).Problems);
+        Assert.Equal("V-GONE", await c.ExecuteScalarAsync<string>("SELECT VendorRef_ListID FROM bill WHERE TxnID = 'B1'"));
     }
 }

@@ -84,6 +84,16 @@ public static class BillXml
                 sb.AppendLine("""          </ItemRef>""");
             }
 
+            // Without a site QuickBooks does not put the stock where it was received.
+            if (line.HasSite)
+            {
+                var (tag, value) = string.IsNullOrWhiteSpace(line.InventorySiteRef_ListID)
+                    ? ("FullName", line.InventorySiteRef_FullName) : ("ListID", line.InventorySiteRef_ListID);
+                sb.AppendLine("""          <InventorySiteRef>""");
+                sb.AppendLine($"""            <{tag}>{QbXmlSafeText.Escape(value)}</{tag}>""");
+                sb.AppendLine("""          </InventorySiteRef>""");
+            }
+
             if (!string.IsNullOrWhiteSpace(line.Description))
                 sb.AppendLine($"""          <Desc>{QbXmlSafeText.Escape(line.Description)}</Desc>""");
 

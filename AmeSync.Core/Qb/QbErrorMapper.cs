@@ -96,6 +96,8 @@ public static class QbErrorMapper
     {
         var text = $"QB {code}: {message}";
         // Seen live on salestaxcode, inventorysite, othername: AME Inventory logs in as a QuickBooks user without access to them.
+        if (code == "3120")
+            return text + " A vendor, item or site of this record was probably deleted in QuickBooks. Sync Vendors, Items and Inventory sites, then try again.";
         return code == "3260"
             ? text + " The QuickBooks user AME Inventory logs in as is not allowed to read this. In QuickBooks, logged in as Admin, open "
                    + "Edit > Preferences > Integrated Applications > Company Preferences, select AME Inventory, click Properties and set "

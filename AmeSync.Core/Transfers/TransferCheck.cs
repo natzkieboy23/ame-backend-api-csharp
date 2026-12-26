@@ -4,7 +4,7 @@ public static class TransferCheck
 {
     public static BillCheckResult Run(PendingTransfer t)
     {
-        List<string> problems = [], warnings = [];
+        List<string> problems = [.. t.References.Problems], warnings = [.. t.References.Warnings];
         var h = t.Transfer;
         var noFrom = Blank(h.FromSite_ListID) && Blank(h.FromSite_FullName);
         var noTo = Blank(h.ToSite_ListID) && Blank(h.ToSite_FullName);

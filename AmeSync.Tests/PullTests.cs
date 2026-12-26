@@ -18,6 +18,11 @@ public class PullTests
         Assert.Equal((3, 1, 1, 1), (r.Total, r.Inserted, r.Updated, r.Unchanged));
     }
 
+    [Theory]
+    [InlineData("<QBXML><VendorQueryRs requestID=\"1\" statusCode=\"0\" statusSeverity=\"Info\">", true)]
+    [InlineData("<QBXML><VendorQueryRs requestID=\"1\" statusCode=\"530\" statusSeverity=\"Warn\">", false)]
+    public void Only_a_clean_answer_is_complete(string xml, bool complete) => Assert.Equal(complete, MissingRows.IsComplete(xml, "VendorQueryRs"));
+
     // The bad connection string proves an empty answer never touches the database.
     [Fact] public async Task Empty_answer_writes_nothing()
     {

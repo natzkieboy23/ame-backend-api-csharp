@@ -12,6 +12,12 @@ public sealed class BillRowViewModel(PendingBill bill) : OutboxRowViewModel("bil
     public string Reference => string.IsNullOrWhiteSpace(bill.Bill.RefNumber) ? "No reference" : bill.Bill.RefNumber;
     public string Date => bill.Bill.TxnDate?.ToString("MMM d, yyyy") ?? "No date";
     public decimal Total => bill.Total;
+    public string Site { get; } = bill.Lines.Select(l => l.HasSite ? l.InventorySiteRef_FullName ?? "Unnamed site" : "No site").Distinct().ToList() switch
+    {
+        [] => "No site",
+        [var one] => one,
+        var many => $"{many.Count} sites",
+    };
     public override string Description => $"{Vendor}, {Reference}, {Total:N2}";
     public override bool Matches(string search) => string.IsNullOrWhiteSpace(search) || Contains(Vendor, search) || Contains(Reference, search);
 }

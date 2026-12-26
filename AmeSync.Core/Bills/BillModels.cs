@@ -1,9 +1,11 @@
 using AmeSync.Qb;
+using AmeSync.Sending;
 
 namespace AmeSync.Bills;
 
 public sealed record PendingBill(BillSummary Bill, IReadOnlyList<LineRow> Lines)
 {
+    public ReferenceNotes References { get; init; } = new();
     public decimal Total => Lines.Sum(l => l.LineTotal ?? 0);
 }
 
@@ -46,6 +48,7 @@ public sealed class LineRow
     public decimal?  Amount                    { get; set; }
     public string?   InventorySiteRef_ListID   { get; set; }
     public string?   InventorySiteRef_FullName { get; set; }
+    public bool      HasSite                   => !string.IsNullOrWhiteSpace(InventorySiteRef_ListID) || !string.IsNullOrWhiteSpace(InventorySiteRef_FullName);
     public string?   SerialNumber              { get; set; }
     public string?   LotNumber                 { get; set; }
     public string?   ClassRef_ListID           { get; set; }

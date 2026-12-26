@@ -1,7 +1,9 @@
+using AmeSync.Sending;
 namespace AmeSync.Transfers;
 
 public sealed record PendingTransfer(TransferSummary Transfer, IReadOnlyList<TransferLine> Lines)
 {
+    public ReferenceNotes References { get; init; } = new();
     public decimal Units => Lines.Sum(l => l.Quantity ?? 0);
 }
 

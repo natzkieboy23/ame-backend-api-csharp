@@ -38,7 +38,7 @@ public sealed class VendorSync(string mysqlConn, IQbClient qb) : IListPull
 
         if (vendors.Count == 0) return new SyncResult();
 
-        return await UpsertAsync(vendors, progress);
+        return await UpsertAsync(vendors, progress, MissingRows.IsComplete(responseXml, "VendorQueryRs"));
     }
 
     // ── XML parsing ──────────────────────────────────────────────────────────
@@ -99,7 +99,7 @@ public sealed class VendorSync(string mysqlConn, IQbClient qb) : IListPull
 
     // ── MySQL upsert ─────────────────────────────────────────────────────────
 
-    private async Task<SyncResult> UpsertAsync(List<VendorRow> rows, IProgress<PullProgress> progress)
+    private async Task<SyncResult> UpsertAsync(List<VendorRow> rows, IProgress<PullProgress> progress, bool complete)
     {
         const string sql = """
             INSERT INTO vendor (
@@ -183,6 +183,7 @@ public sealed class VendorSync(string mysqlConn, IQbClient qb) : IListPull
             if (result.Total % 100 == 0 || result.Total == rows.Count)
                 progress.Report(new("Saving", result.Total, rows.Count));
         }
+        result = await MissingRows.TurnOffAsync(conn, tx, "vendor", rows.Select(r => r.ListID), complete, result);
         await tx.CommitAsync();
         return result;
     }

@@ -47,6 +47,7 @@ WPF replacement for the sync console (WPF-UI + CommunityToolkit.Mvvm). Spec: `do
 - `AmeSync.Core` has all logic: `Qb/` (session on one STA thread), `Pulls/`, `Bills/`, `Runs/`, `Config/`. `AmeSync.App` is UI only and must stay x86 (QBXMLRP2 is 32-bit in-process COM).
 - **Bills are never sent twice**: `BillSender` writes `bill-journal.json` before each request. An unsettled entry blocks resending until the operator settles it. A damaged journal disables sending; never treat it as empty.
 - **Transfers** follow the same rules: `BillSender` and `TransferSender` share `Sending/JournalledSender`; transfers use `transfer-journal.json`. QuickBooks allows 11 characters in a transfer `RefNumber`, so a longer one goes into the memo.
+- **Deleted records**: a pull turns off vendors, items and sites that a complete QuickBooks answer no longer has (`MissingRows`; skipped when more than 10 rows and more than 5% are missing). Before sending, `References` replaces an old ID by the active entry with the same name and blocks unknown ones.
 - Data is in `C:\ProgramData\AME Inventory`. Set `AMESYNC_DATA_DIR` to run a test copy with its own settings and journal.
 - Tests: `dotnet test AmeSync.Tests`. MySQL tests need `AMESYNC_TEST_MYSQL` (a server connection string); they create and drop their own database.
 - The `--sync` console does not know the journal. Do not send bills with both. It is removed once the app has passed tests on real QuickBooks.

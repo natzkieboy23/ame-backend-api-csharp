@@ -1,3 +1,4 @@
+using AmeSync.Sending;
 using Dapper;
 using MySqlConnector;
 
@@ -48,7 +49,32 @@ public sealed class BillStore(string mysqlConn) : IBillStore
         var bills = (await conn.QueryAsync<BillSummary>(sql, args)).ToList();
         if (bills.Count == 0) return [];
         var lines = (await conn.QueryAsync<LineRow>(LineSql, new { Ids = bills.Select(b => b.TxnID) })).ToLookup(l => l.IDKEY);
-        return bills.Select(b => new PendingBill(b, lines[b.TxnID].ToList())).ToList();
+        var refs = await References.LoadAsync(conn, bills.Select(b => (RefKind.Vendor, (string?)b.VendorRef_ListID, b.VendorRef_FullName))
+            .Concat(lines.SelectMany(g => g).SelectMany(l => new[]
+            {
+                (RefKind.Item, l.ItemRef_ListID, l.ItemRef_FullName),
+                (RefKind.Site, l.InventorySiteRef_ListID, l.InventorySiteRef_FullName),
+            })));
+        return bills.Select(b => Link(new PendingBill(b, lines[b.TxnID].ToList()), refs)).ToList();
+    }
+
+    /// <summary>Uses the current IDs in memory only: the saved bill keeps what was submitted.</summary>
+    private static PendingBill Link(PendingBill bill, References refs)
+    {
+        if (refs.Replace(RefKind.Vendor, bill.Bill.VendorRef_ListID, bill.Bill.VendorRef_FullName, "Vendor", bill.References) is { } vendor)
+            bill.Bill.VendorRef_ListID = vendor.ListID;
+        for (var i = 0; i < bill.Lines.Count; i++)
+        {
+            var line = bill.Lines[i];
+            if (refs.Replace(RefKind.Item, line.ItemRef_ListID, line.ItemRef_FullName, $"Line {i + 1}", bill.References) is { } item)
+            {
+                line.ItemRef_ListID = item.ListID;
+                if (string.IsNullOrWhiteSpace(line.UnitOfMeasure)) line.UnitOfMeasure = item.Unit;
+            }
+            if (refs.Replace(RefKind.Site, line.InventorySiteRef_ListID, line.InventorySiteRef_FullName, $"Line {i + 1}", bill.References) is { } site)
+                line.InventorySiteRef_ListID = site.ListID;
+        }
+        return bill;
     }
 
     /// <summary>Marks the lines with the 'Piece' unit set, when the company has one.</summary>

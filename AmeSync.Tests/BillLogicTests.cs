@@ -5,7 +5,7 @@ public class BillLogicTests
 {
     internal static PendingBill Bill(string id = "B1", string? vendor = "V1", LineRow? line = null) =>
         new(new BillSummary { TxnID = id, VendorRef_ListID = vendor, Status = "ADD" },
-            [line ?? new LineRow { ItemRef_ListID = "I1", Quantity = 2, Cost = "10.5" }]);
+            [line ?? new LineRow { ItemRef_ListID = "I1", Quantity = 2, Cost = "10.5", InventorySiteRef_ListID = "S1", InventorySiteRef_FullName = "Warehouse" }]);
 
     private static string Rs(string attrs, string body = "") =>
         $"<QBXML><QBXMLMsgsRs><BillAddRs {attrs}>{body}</BillAddRs></QBXMLMsgsRs></QBXML>";
@@ -21,11 +21,25 @@ public class BillLogicTests
         Assert.Single(BillCheck.Run(new(new BillSummary { VendorRef_ListID = "V" }, [])).Problems);
     [Fact] public void Missing_item_blocks() =>
         Assert.Single(BillCheck.Run(Bill(line: new LineRow { Quantity = 1, Cost = "1" })).Problems);
-    [Fact] public void Site_only_warns()
+    [Fact] public void Missing_site_only_warns()
     {
-        var c = BillCheck.Run(Bill(line: new LineRow { ItemRef_ListID = "I", Cost = "1", InventorySiteRef_ListID = "S" }));
+        var c = BillCheck.Run(Bill(line: new LineRow { ItemRef_ListID = "I", Cost = "1" }));
         Assert.Empty(c.Problems); Assert.Single(c.Warnings);
     }
+
+    private static System.Xml.Linq.XElement SentLine(LineRow? line = null) =>
+        System.Xml.Linq.XDocument.Parse(BillXml.Build(Bill(line: line), "11.0")).Descendants("ItemLineAdd").Single();
+
+    [Fact] public void Site_is_sent_right_after_the_item()
+    {
+        var line = SentLine();
+        Assert.Equal(["ItemRef", "InventorySiteRef", "Quantity", "Cost"], line.Elements().Select(e => e.Name.LocalName));
+        Assert.Equal("S1", line.Element("InventorySiteRef")!.Element("ListID")!.Value);
+    }
+    [Fact] public void Site_without_an_id_is_sent_by_name() =>
+        Assert.Equal("Main", SentLine(new() { ItemRef_ListID = "I", InventorySiteRef_FullName = "Main" }).Element("InventorySiteRef")!.Element("FullName")!.Value);
+    [Fact] public void No_site_sends_no_site_element() =>
+        Assert.Null(SentLine(new() { ItemRef_ListID = "I" }).Element("InventorySiteRef"));
 
     [Theory]
     [InlineData("statusCode=\"0\"", Ret, BillOutcome.Accepted)]

@@ -37,7 +37,7 @@ public sealed class InventorySiteSync(string mysqlConn, IQbClient qb) : IListPul
 
         if (sites.Count == 0) return new SyncResult();
 
-        return await UpsertAsync(sites, progress);
+        return await UpsertAsync(sites, progress, MissingRows.IsComplete(responseXml, "InventorySiteQueryRs"));
     }
 
     // ── XML parsing ──────────────────────────────────────────────────────────
@@ -87,7 +87,7 @@ public sealed class InventorySiteSync(string mysqlConn, IQbClient qb) : IListPul
 
     // ── MySQL upsert ─────────────────────────────────────────────────────────
 
-    private async Task<SyncResult> UpsertAsync(List<InventorySiteRow> rows, IProgress<PullProgress> progress)
+    private async Task<SyncResult> UpsertAsync(List<InventorySiteRow> rows, IProgress<PullProgress> progress, bool complete)
     {
         const string sql = """
             INSERT INTO inventorysite (
@@ -158,6 +158,7 @@ public sealed class InventorySiteSync(string mysqlConn, IQbClient qb) : IListPul
             if (result.Total % 100 == 0 || result.Total == rows.Count)
                 progress.Report(new("Saving", result.Total, rows.Count));
         }
+        result = await MissingRows.TurnOffAsync(conn, tx, "inventorysite", rows.Select(r => r.ListID), complete, result);
         await tx.CommitAsync();
         return result;
     }

@@ -1,3 +1,4 @@
+using AmeSync.Sending;
 using Dapper;
 using MySqlConnector;
 namespace AmeSync.Transfers;
@@ -53,6 +54,12 @@ public sealed class TransferStore(string mysqlConn) : ITransferStore
         if (heads.Count == 0) return [];
         var lines = (await conn.QueryAsync<TransferLine>(LineSql, new { Ids = heads.Select(h => h.TxnID) })).ToLookup(l => l.IDKEY);
 
+        var refs = await References.LoadAsync(conn, heads.SelectMany(h => new[]
+            {
+                (RefKind.Site, h.FromSite_ListID, h.FromSite_FullName), (RefKind.Site, h.ToSite_ListID, h.ToSite_FullName),
+            }).Concat(lines.SelectMany(g => g).Select(l => (RefKind.Item, l.ItemRef_ListID, l.ItemRef_FullName))));
+        var transfers = heads.Select(h => Link(new PendingTransfer(h, lines[h.TxnID].ToList()), refs)).ToList();
+
         var sites = heads.Select(h => h.FromSite_ListID).OfType<string>().Distinct().ToList();
         var items = lines.SelectMany(g => g).Select(l => l.ItemRef_ListID).OfType<string>().Distinct().ToList();
         if (sites.Count > 0 && items.Count > 0)
@@ -62,7 +69,19 @@ public sealed class TransferStore(string mysqlConn) : ITransferStore
                 foreach (var l in lines[h.TxnID])
                     if (l.ItemRef_ListID is { } item && h.FromSite_ListID is { } site) l.OnHand = stock.GetValueOrDefault((item, site));
         }
-        return heads.Select(h => new PendingTransfer(h, lines[h.TxnID].ToList())).ToList();
+        return transfers;
+    }
+
+    /// <summary>Uses the current IDs in memory only: the saved transfer keeps what was submitted.</summary>
+    private static PendingTransfer Link(PendingTransfer t, References refs)
+    {
+        var h = t.Transfer;
+        if (refs.Replace(RefKind.Site, h.FromSite_ListID, h.FromSite_FullName, "From site", t.References) is { } from) h.FromSite_ListID = from.ListID;
+        if (refs.Replace(RefKind.Site, h.ToSite_ListID, h.ToSite_FullName, "To site", t.References) is { } to) h.ToSite_ListID = to.ListID;
+        for (var i = 0; i < t.Lines.Count; i++)
+            if (refs.Replace(RefKind.Item, t.Lines[i].ItemRef_ListID, t.Lines[i].ItemRef_FullName, $"Line {i + 1}", t.References) is { } item)
+                t.Lines[i].ItemRef_ListID = item.ListID;
+        return t;
     }
 
     public async Task MarkSyncedAsync(string id, string? qbTxnId)

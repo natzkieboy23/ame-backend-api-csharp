@@ -12,8 +12,8 @@ pull lists from QuickBooks, review and send bills, and see what failed and why.
 
 In: six list pulls, bill review and send, activity log, settings, tray icon, installer.
 
-Out of version 2.0.0: scheduled sync, multiple company files, editing bills, sending the
-inventory site, any change to API endpoints or the mobile app.
+Out of version 2.0.0: scheduled sync, multiple company files, editing bills,
+any change to API endpoints or the mobile app.
 
 ## Architecture
 
@@ -58,7 +58,7 @@ green, amber and red are used only for status, always with text or an icon besid
 - Results show per bill as they arrive.
 
 Blocking problems: no vendor, no lines, a line with no item.
-Warnings: a line has no valid cost; a line has an inventory site (it will not be sent).
+Warnings: a line has no valid cost; a line has no inventory site. (Changed on 2026-12-26: sites are now sent with each line.)
 
 ### Activity
 Last 200 runs, plus today's log with search and level filter, and an Open log folder button.
