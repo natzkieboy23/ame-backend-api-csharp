@@ -35,7 +35,7 @@
               <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="12" /><ColumnDefinition /></Grid.ColumnDefinitions>
               <Grid.RowDefinitions><RowDefinition /><RowDefinition Height="12" /><RowDefinition /><RowDefinition Height="12" /><RowDefinition /></Grid.RowDefinitions>
               <StackPanel><TextBlock Text="Server" Style="{StaticResource Label}" /><ui:TextBox Text="{Binding Server, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Server" /></StackPanel>
-              <StackPanel Grid.Column="2"><TextBlock Text="Port" Style="{StaticResource Label}" /><ui:NumberBox Value="{Binding Port, Mode=TwoWay}" MaxDecimalPlaces="0" AutomationProperties.Name="Port" /></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="Port" Style="{StaticResource Label}" /><ui:NumberBox Value="{Binding Port, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxDecimalPlaces="0" AutomationProperties.Name="Port" /></StackPanel>
               <StackPanel Grid.Row="2"><TextBlock Text="Database name" Style="{StaticResource Label}" /><ui:TextBox Text="{Binding Database, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Database name" /></StackPanel>
               <StackPanel Grid.Row="2" Grid.Column="2"><TextBlock Text="User" Style="{StaticResource Label}" /><ui:TextBox Text="{Binding User, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="User" /></StackPanel>
               <StackPanel Grid.Row="4"><TextBlock Text="Password" Style="{StaticResource Label}" /><ui:PasswordBox Password="{Binding Password, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Password" /></StackPanel>
@@ -55,7 +55,7 @@
             </DockPanel>
             <TextBlock Text="Leave blank to use the file that is open in QuickBooks." Style="{StaticResource Hint}" />
             <TextBlock Text="Request timeout (seconds)" Style="{StaticResource Label}" Margin="0,14,0,6" />
-            <ui:NumberBox Value="{Binding Timeout, Mode=TwoWay}" MaxDecimalPlaces="0" Width="180" HorizontalAlignment="Left" AutomationProperties.Name="Request timeout in seconds" />
+            <ui:NumberBox Value="{Binding Timeout, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" MaxDecimalPlaces="0" Width="180" HorizontalAlignment="Left" AutomationProperties.Name="Request timeout in seconds" />
             <ui:Button Content="Test QuickBooks" Icon="{ui:SymbolIcon PlugConnected24}" Command="{Binding TestQuickBooksCommand}" Margin="0,14,0,0" />
           </StackPanel>
         </Border>
