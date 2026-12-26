@@ -16,6 +16,8 @@ public class InventoryDbContext : DbContext
     public DbSet<TxnItemLineDetail>       TxnItemLineDetails      { get; set; }
     public DbSet<PriceLevel>              PriceLevels             { get; set; }
     public DbSet<PriceLevelPerItemDetail> PriceLevelPerItemDetails { get; set; }
+    public DbSet<TransferInventory>           TransferInventories          { get; set; }
+    public DbSet<TransferInventoryLineDetail> TransferInventoryLineDetails { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,6 +65,16 @@ public class InventoryDbContext : DbContext
 
             entity.HasOne<Bill>()
                   .WithMany(b => b.LineItems)
+                  .HasForeignKey(l => l.IDKEY)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TransferInventoryLineDetail>(entity =>
+        {
+            entity.Property(e => e.QuantityTransferred).HasPrecision(16, 6);
+
+            entity.HasOne<TransferInventory>()
+                  .WithMany(t => t.LineItems)
                   .HasForeignKey(l => l.IDKEY)
                   .OnDelete(DeleteBehavior.Cascade);
         });

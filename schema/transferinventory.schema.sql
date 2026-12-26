@@ -1,0 +1,23 @@
+CREATE TABLE `transferinventory` (
+  `TxnID` varchar(36) NOT NULL,
+  `TimeCreated` datetime DEFAULT NULL,
+  `TimeModified` datetime DEFAULT NULL,
+  `EditSequence` varchar(16) DEFAULT NULL,
+  `TxnNumber` int(11) DEFAULT NULL,
+  `TxnDate` datetime DEFAULT NULL,
+  `RefNumber` varchar(25) DEFAULT NULL,
+  `FromInventorySiteRef_ListID` varchar(36) DEFAULT NULL,
+  `FromInventorySiteRef_FullName` varchar(31) DEFAULT NULL,
+  `ToInventorySiteRef_ListID` varchar(36) DEFAULT NULL,
+  `ToInventorySiteRef_FullName` varchar(31) DEFAULT NULL,
+  `FromInventorySiteLocationRef_ListID` varchar(36) DEFAULT NULL,
+  `FromInventorySiteLocationRef_FullName` varchar(209) DEFAULT NULL,
+  `ToInventorySiteLocationRef_ListID` varchar(36) DEFAULT NULL,
+  `ToInventorySiteLocationRef_FullName` varchar(209) DEFAULT NULL,
+  `Memo` varchar(1000) DEFAULT NULL,
+  `UserData` varchar(255) DEFAULT NULL,
+  `Status` varchar(10) DEFAULT NULL,
+  `ExternalGUID` varchar(40) DEFAULT NULL,
+  PRIMARY KEY (`TxnID`) USING BTREE,
+  UNIQUE KEY `transferinventoryIdIndex` (`TxnID`) USING BTREE
+) ENGINE=InnoDB DEFAULT CHARSET=latin1 ROW_FORMAT=DYNAMIC;
