@@ -255,10 +255,9 @@ public static class SyncConsole
         try
         {
             // ── Open QB session ──────────────────────────────────────────────
-            QbSession session;
+            using var session = new QbSession(qbConfig);
             try
             {
-                session = new QbSession(qbConfig);
                 if (key == '5')
                     Ui.Header("  ── Batch Sync Bills to QuickBooks ───────────────────────");
                 else
@@ -277,53 +276,50 @@ public static class SyncConsole
                 return;
             }
 
-            using (session)
+            if (key == '5')
             {
-                if (key == '5')
+                // ── BillPush (detailed internal logging via SyncLogger) ───
+                var push = new BillPush(mysqlConn, session, logger);
+                await push.RunAsync();
+            }
+            else
+            {
+                // ── Pull syncs ────────────────────────────────────────────
+                logger.Info($"Sending {opName} query to QuickBooks...");
+
+                SyncResult result;
+                try
                 {
-                    // ── BillPush (detailed internal logging via SyncLogger) ───
-                    var push = new BillPush(mysqlConn, session, logger);
-                    await push.RunAsync();
+                    result = key switch
+                    {
+                        '1' => await new VendorSync(mysqlConn, session).RunAsync(),
+                        '2' => await new ItemSync(mysqlConn, session).RunAsync(),
+                        '3' => await new InventorySiteSync(mysqlConn, session).RunAsync(),
+                        '4' => await new ItemSiteSync(mysqlConn, session).RunAsync(),
+                        '7' => await new UOMSetSync(mysqlConn, session).RunAsync(),
+                        _   => await new PriceLevelSync(mysqlConn, session).RunAsync(),
+                    };
                 }
-                else
+                catch (MySqlConnector.MySqlException ex)
                 {
-                    // ── Pull syncs ────────────────────────────────────────────
-                    logger.Info($"Sending {opName} query to QuickBooks...");
-
-                    SyncResult result;
-                    try
-                    {
-                        result = key switch
-                        {
-                            '1' => await new VendorSync(mysqlConn, session).RunAsync(),
-                            '2' => await new ItemSync(mysqlConn, session).RunAsync(),
-                            '3' => await new InventorySiteSync(mysqlConn, session).RunAsync(),
-                            '4' => await new ItemSiteSync(mysqlConn, session).RunAsync(),
-                            '7' => await new UOMSetSync(mysqlConn, session).RunAsync(),
-                            _   => await new PriceLevelSync(mysqlConn, session).RunAsync(),
-                        };
-                    }
-                    catch (MySqlConnector.MySqlException ex)
-                    {
-                        sw.Stop();
-                        logger.Exception($"MySQL error during {opName}", ex);
-                        Ui.Error($"  MySQL error: {ex.Message}");
-                        return;
-                    }
-                    catch (InvalidOperationException ex)
-                    {
-                        sw.Stop();
-                        logger.Exception($"QB/operation error during {opName}", ex);
-                        Ui.Error($"  Error: {ex.Message}");
-                        return;
-                    }
-
                     sw.Stop();
-                    var summary = result.ToString();
-                    logger.Complete(summary, sw.Elapsed.TotalSeconds);
-                    Console.WriteLine();
-                    Ui.Ok($"  Done in {sw.Elapsed.TotalSeconds:F2}s  —  {summary}");
+                    logger.Exception($"MySQL error during {opName}", ex);
+                    Ui.Error($"  MySQL error: {ex.Message}");
+                    return;
                 }
+                catch (InvalidOperationException ex)
+                {
+                    sw.Stop();
+                    logger.Exception($"QB/operation error during {opName}", ex);
+                    Ui.Error($"  Error: {ex.Message}");
+                    return;
+                }
+
+                sw.Stop();
+                var summary = result.ToString();
+                logger.Complete(summary, sw.Elapsed.TotalSeconds);
+                Console.WriteLine();
+                Ui.Ok($"  Done in {sw.Elapsed.TotalSeconds:F2}s  —  {summary}");
             }
         }
         catch (MySqlConnector.MySqlException ex)

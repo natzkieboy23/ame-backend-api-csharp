@@ -376,15 +376,15 @@ public class BillPush(string mysqlConn, QbSession session, SyncLogger logger)
         var rs     = doc.Descendants("BillAddRs").FirstOrDefault();
         if (rs is null) return (null, "No BillAddRs element in QB response");
 
-        var status = (string?)rs.Attribute("statusCode") ?? "-1";
-        if (status == "0")
-        {
-            var qbTxnId = rs.Element("BillRet")?.Element("TxnID")?.Value ?? "unknown";
-            return (qbTxnId, null);
-        }
+        // A returned TxnID means the bill exists in QuickBooks, even with a warning code.
+        var qbTxnId = rs.Element("BillRet")?.Element("TxnID")?.Value;
+        if (!string.IsNullOrWhiteSpace(qbTxnId)) return (qbTxnId, null);
 
-        var msg = (string?)rs.Attribute("statusMessage") ?? "Unknown QB error";
-        return (null, $"QB error {status}: {msg}");
+        var status = (string?)rs.Attribute("statusCode") ?? "-1";
+        var msg    = (string?)rs.Attribute("statusMessage") ?? "Unknown QB error";
+        return status == "0"
+            ? (null, "QuickBooks reported success but returned no TxnID. Check QuickBooks before sending again.")
+            : (null, $"QB error {status}: {msg}");
     }
 
     // ── MySQL helpers ─────────────────────────────────────────────────────────
