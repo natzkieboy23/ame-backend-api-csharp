@@ -30,6 +30,8 @@ schema/vendor.schema.sql
 schema/iteminventory.schema.sql
 schema/bill.schema.sql
 schema/txnitemline.schema.sql
+schema/transferinventory.schema.sql
+schema/transferinventorylinedetail.schema.sql
 ```
 
 ### 2. Configuration
@@ -129,6 +131,9 @@ DELETE is always a **soft delete** — no rows are ever removed from the databas
 | POST | `/api/bill` | accepts optional `lineItems` array |
 | PUT | `/api/bill/{id}` | header fields only |
 | DELETE | `/api/bill/{id}` | sets `Status = "Deleted"` |
+| GET | `/api/transferinventory` | `?status=`; newest first, includes line items |
+| GET | `/api/transferinventory/{id}` | includes line items |
+| POST | `/api/transferinventory` | stock transfer between two sites; send a GUID `txnID` to make retries safe |
 | GET | `/api/bill/{txnId}/lines` | |
 | POST | `/api/bill/{txnId}/lines` | |
 | PUT | `/api/bill/{txnId}/lines/{lineId}` | |
